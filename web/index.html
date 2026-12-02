@@ -109,7 +109,6 @@
                                     <p id="dsi-step-text"></p>
                                 </div>
                                 <div class="dsi-say-block">
-                                    <span class="dsi-field-label">Что сказать пациенту</span>
                                     <p id="dsi-step-say" class="dsi-step-say"></p>
                                 </div>
                                 <div class="dsi-step-actions">
@@ -678,7 +677,7 @@
             document.getElementById('dsi-step-text').textContent = step.text;
             const say = step.items ? step.items[test.tries] : step.say;
             document.getElementById('dsi-step-say').innerHTML =
-                (step.items || step.task === 'reading' ? '' : 'Что сказать: ') + escapeStepText(say);
+                escapeStepText(say).replace(/\n/g, '<br>');
             const tryBtn = document.getElementById('dsi-try-btn');
             tryBtn.textContent = 'Начать попытку';
             tryBtn.disabled = false;
