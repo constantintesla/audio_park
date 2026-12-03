@@ -81,7 +81,7 @@
                 <div class="capture-grid" style="grid-template-columns:1fr">
                     <div class="capture-panel">
                         <h3>Подготовка и обследование</h3>
-                        <p class="hint">Сначала проверьте микрофон: разрешите доступ и произнесите несколько слов. Затем начните обследование — 14 заданий с инструкциями, повторными попытками и прослушиванием перед отправкой.</p>
+                        <p class="hint">Сначала проверьте микрофон: разрешите доступ и произнесите несколько слов. Затем начните обследование — 14 заданий с инструкциями, возможностью перезаписи и прослушиванием перед отправкой.</p>
                         <div class="record-actions">
                             <button id="record-btn" class="btn btn-record">Проверить микрофон</button>
                             <button id="exam-test-btn" class="btn btn-outline-secondary" disabled title="Пошаговое обследование: 14 заданий, около 10 минут. В конце индекс DSI и речевые показатели">Провести тестирование</button>
@@ -112,9 +112,9 @@
                                     <p id="dsi-step-say" class="dsi-step-say"></p>
                                 </div>
                                 <div class="dsi-step-actions">
-                                    <button id="dsi-try-btn" class="btn btn-primary">Начать попытку</button>
-                                    <button id="dsi-redo-btn" class="btn btn-outline-secondary" style="display: none;">Перезаписать задание</button>
+                                    <button id="dsi-try-btn" class="btn btn-primary">Начать запись</button>
                                     <button id="dsi-next-btn" class="btn btn-outline-secondary" style="display: none;">Следующее упражнение</button>
+                                    <button id="dsi-redo-btn" class="btn btn-outline-secondary" style="display: none;">Перезаписать упражнение</button>
                                 </div>
                             </div>
                             <canvas id="live-wave"></canvas>
@@ -230,7 +230,7 @@
 <dialog id="exam-review" class="app-modal app-modal-wide" aria-labelledby="exam-review-title">
             <div class="app-modal-body">
                 <h3 id="exam-review-title">Обследование записано</h3>
-                <p>Прослушайте задания. Если какое-то не получилось, нажмите «Перезаписать»: запишутся только его попытки, остальные останутся. Микрофон на паузе.</p>
+                <p>Прослушайте задания. Если какое-то не получилось, нажмите «Перезаписать»: запишется только оно, остальные останутся. Микрофон на паузе.</p>
                 <ol id="exam-review-list" class="review-list"></ol>
             </div>
             <div class="app-modal-actions">
@@ -339,8 +339,8 @@
                 if (!isRecording) openExamDisclaimer();
             });
             document.getElementById('dsi-try-btn').addEventListener('click', onTestTryButton);
-            document.getElementById('dsi-next-btn').addEventListener('click', () => nextTestStep(rec));
             document.getElementById('dsi-redo-btn').addEventListener('click', () => redoCurrentStep(rec));
+            document.getElementById('dsi-next-btn').addEventListener('click', () => nextTestStep(rec));
             initExamDialogs();
         }
         
@@ -656,7 +656,7 @@
             }
         };
 
-        const stepTries = (step) => step.items ? step.items.length : step.tries;
+        const stepTries = (step) => 1;
 
         // Уйти с задания можно после хотя бы одной попытки или если его старые попытки
         // еще не заменены (нажали «Перезаписать», но ничего не записали)
@@ -666,31 +666,31 @@
             state.paused = true;
             const test = state.test;
             const step = test.steps[test.step];
-            setRecPhase('dsi-wait', 'Запись на паузе. Прочитайте задание или выслушайте объяснение, затем нажмите «Начать попытку». Держите устройство на расстоянии 30 см');
+            setRecPhase('dsi-wait', 'Запись на паузе. Прочитайте задание или выслушайте объяснение, затем нажмите «Начать запись». Держите устройство на расстоянии 30 см');
             document.getElementById('dsi-step').style.display = 'block';
             document.getElementById('dsi-step-count').textContent =
                 `${test.redo ? 'Перезапись: ' : ''}${test.stepName} ${test.step + 1} из ${test.steps.length}`;
-            document.getElementById('dsi-step-tries').textContent = step.items
-                ? `фраза ${test.tries + 1} из ${step.items.length}`
-                : `попытка ${test.tries + 1} из ${step.tries}`;
+            document.getElementById('dsi-step-tries').textContent = step.items ? `Фраза 1 из ${step.items.length}` : '';
             document.getElementById('dsi-step-title').textContent = step.title;
             document.getElementById('dsi-step-text').textContent = step.text;
-            const say = step.items ? step.items[test.tries] : step.say;
+            const say = step.items ? step.items[0] : step.say;
             document.getElementById('dsi-step-say').innerHTML =
                 escapeStepText(say).replace(/\n/g, '<br>');
             const tryBtn = document.getElementById('dsi-try-btn');
-            tryBtn.textContent = 'Начать попытку';
+            tryBtn.textContent = 'Начать запись';
+            tryBtn.classList.remove('btn-danger');
+            tryBtn.classList.add('btn-primary');
             tryBtn.disabled = false;
+            tryBtn.style.display = test.tries > 0 ? 'none' : 'inline-block';
+            if (test.tries > 0) setRecPhase('dsi-wait', 'Упражнение записано. Продолжите обследование или перезапишите задание');
             const nextBtn = document.getElementById('dsi-next-btn');
-            nextBtn.textContent = test.redo ? 'Вернуться к списку' : 'Следующее упражнение';
-            nextBtn.style.display =
-                canLeaveStep(test) && (test.redo || test.step < test.steps.length - 1) ? 'inline-block' : 'none';
+            nextBtn.textContent = test.redo || test.step === test.steps.length - 1 ? 'К списку записей' : 'Следующее упражнение';
+            nextBtn.style.display = canLeaveStep(test) ? 'inline-block' : 'none';
             document.getElementById('dsi-redo-btn').style.display = test.tries > 0 ? 'inline-block' : 'none';
         }
 
-        // Перезапись задания: старые попытки заменяются, как только записана первая новая
         function redoCurrentStep(state) {
-            if (!state || !state.test || state.test.tryStart !== null) return;
+            if (!state || !state.test || state.test.tryStart !== null || state.test.finishing || !state.test.tries) return;
             const test = state.test;
             test.pendingReplace = test.steps[test.step].task;
             test.tries = 0;
@@ -702,16 +702,38 @@
             if (!state || !state.test || state.speechStart === null || state.cache?.failed || state.test.finishing) return;
             const test = state.test;
             const step = test.steps[test.step];
-            if (test.tryStart === null) {
+            const button = document.getElementById('dsi-try-btn');
+            if (test.tryStart === null || (step.items && state.paused)) {
                 state.captureUntil = null;
                 state.paused = false;
-                test.resumedAt = state.nSamples;
-                test.tryStart = state.nSamples;
-                setRecPhase('speech', `Идет попытка: ${step.title.toLowerCase()}. Нажмите «Готово», когда закончите`);
-                document.getElementById('dsi-try-btn').textContent = 'Готово';
+                if (test.tryStart === null) {
+                    test.resumedAt = state.nSamples;
+                    test.tryStart = state.nSamples;
+                    test.phraseMarks = [];
+                }
+                setRecPhase('speech', `Идет запись: ${step.title.toLowerCase()}. Нажмите «Готово», когда закончите`);
+                button.textContent = 'Готово';
+                button.classList.remove('btn-primary');
+                button.classList.add('btn-danger');
                 document.getElementById('dsi-next-btn').style.display = 'none';
                 document.getElementById('dsi-redo-btn').style.display = 'none';
                 return;
+            }
+            if (step.items) {
+                const last = test.phraseMarks.at(-1) ?? test.tryStart;
+                if (state.nSamples - last < state.sr * 0.2) return;
+                if (test.phraseMarks.length < step.items.length - 1) {
+                    test.phraseMarks.push(state.nSamples);
+                    state.paused = true;
+                    const next = test.phraseMarks.length + 1;
+                    document.getElementById('dsi-step-tries').textContent = `Фраза ${next} из ${step.items.length}`;
+                    document.getElementById('dsi-step-say').innerHTML = escapeStepText(step.items[next - 1]).replace(/\n/g, '<br>');
+                    button.textContent = 'Начать запись';
+                    button.classList.remove('btn-danger');
+                    button.classList.add('btn-primary');
+                    setRecPhase('dsi-wait', 'Запись на паузе. Прочитайте следующую фразу и нажмите «Начать запись»');
+                    return;
+                }
             }
             // Небольшой запас по краям: нажатие кнопки чуть запаздывает за голосом
             const margin = Math.round(0.3 * state.sr);
@@ -727,15 +749,17 @@
                 task: step.task,
                 // После паузы не захватываем звук до нее
                 start: Math.max(state.speechStart, test.resumedAt || 0, test.tryStart - margin),
-                end: state.nSamples
+                end: state.nSamples,
+                parts: step.items ? [test.tryStart, ...test.phraseMarks, state.nSamples].slice(0, -1).map((start, i, all) => ({start, end: i + 1 < all.length ? all[i + 1] : state.nSamples})) : undefined
             });
             test.tryStart = null;
             test.finishing = false;
             test.tries += 1;
-            if (test.tries >= stepTries(step)) {
-                nextTestStep(state);
+            if (!test.redo && test.step === test.steps.length - 1) {
+                await nextTestStep(state);
             } else {
                 showTestStep(state);
+                if(typeof RecordingCache !== 'undefined') RecordingCache.checkpoint(state).catch(showFileError);
             }
         }
 
@@ -828,7 +852,7 @@
                 title.className = 'review-title';
                 title.textContent = step.title;
                 const meta = document.createElement('small');
-                meta.textContent = segs.length ? `попыток: ${segs.length}` : 'нет записи';
+                meta.textContent = segs.length ? 'запись готова' : 'нет записи';
                 title.appendChild(meta);
                 const actions = document.createElement('div');
                 actions.className = 'review-actions';
@@ -837,7 +861,7 @@
                     btn.className = 'btn btn-outline-secondary btn-sm review-play';
                     btn.dataset.label = segs.length > 1 ? `▶ ${k + 1}` : '▶ Слушать';
                     btn.textContent = btn.dataset.label;
-                    btn.title = `Прослушать попытку ${k + 1}`;
+                    btn.title = 'Прослушать запись';
                     btn.addEventListener('click', () => toggleReviewPlayback(state, seg, btn));
                     actions.appendChild(btn);
                 });
@@ -1026,7 +1050,7 @@
             let timerText = rec.phase === 'speech' ? `запись ${Math.max(0, seconds).toFixed(1)} с` : 'калибровка';
             if (rec.test) {
                 timerText = rec.test.tryStart !== null
-                    ? `попытка ${((rec.nSamples - rec.test.tryStart) / rec.sr).toFixed(1)} с`
+                    ? `запись ${((rec.nSamples - rec.test.tryStart) / rec.sr).toFixed(1)} с`
                     : (rec.speechStart !== null ? 'ожидание' : 'калибровка');
             }
             document.getElementById('rec-timer').textContent = timerText;
@@ -1158,7 +1182,7 @@
         function recordingSegments(state,tasks) {
             const start=state.speechStart ?? 0;
             const duration=(state.nSamples-start)/state.sr;
-            const segments=(state.test?.segments || []).map(s=>({task:s.task,
+            const segments=(state.test?.segments || []).flatMap(s => s.parts ? s.parts.map(part => ({task:s.task, ...part})) : [s]).map(s=>({task:s.task,
                 start_sec:round3(Math.max(0,s.start-start)/state.sr),
                 end_sec:Math.min(duration,round3((Math.min(s.end,state.nSamples)-start)/state.sr))
             })).filter(s=>s.end_sec-s.start_sec>=0.2).sort((a,b)=>a.start_sec-b.start_sec);

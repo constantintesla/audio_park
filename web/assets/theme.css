@@ -339,6 +339,18 @@ main {
     color: #fff;
 }
 
+.btn-danger {
+    background: #b42318;
+    border: 1px solid #b42318;
+    color: #fff;
+}
+
+.btn-danger:hover, .btn-danger:focus {
+    background: #912018;
+    border-color: #912018;
+    color: #fff;
+}
+
 .btn-primary:disabled, .btn-primary.disabled {
     background: #b9c6d0;
     border-color: #b9c6d0;
