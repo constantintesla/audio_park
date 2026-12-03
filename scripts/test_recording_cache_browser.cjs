@@ -114,6 +114,26 @@ const assertBrowser=async expression=>{const ok=await evaluate(`return !!(${expr
         ExamFiles.cache=realCache;await RecordingCache.retry();
         if(rec.cache.failed || rec.paused) throw new Error('Retry did not resume');
         await RecordingCache.checkpoint(rec);cleanupRecording();`);
+    // Exercise all steps and replacement in a real browser with the fixture audio stream.
+    await evaluate(`await new Promise(r=>setTimeout(r,100));document.getElementById('calibrate-check').checked=false;await startRecording({test:'exam'});
+        if(!rec) throw new Error('Exam could not start');
+        for(let i=0;i<14;i++) {
+            if(!rec.paused || rec.test.step!==i) throw new Error('Wrong step '+i);
+            await onTestTryButton(); await waitForSample(rec,rec.nSamples+Math.ceil(rec.sr*.3));
+            if(rec.test.steps[i].items) {await onTestTryButton();if(!rec.paused) throw new Error("Phrase must pause");await onTestTryButton();await waitForSample(rec,rec.nSamples+Math.ceil(rec.sr*.3));await onTestTryButton();if(!rec.paused) throw new Error("Phrase must pause");await onTestTryButton();await waitForSample(rec,rec.nSamples+Math.ceil(rec.sr*.3));}
+            await onTestTryButton();
+            if(i<13) {
+                await nextTestStep(rec);
+            }
+        }
+        if(!document.getElementById('exam-review').open || rec.test.segments.length!==14) throw new Error('Review must contain 14 recordings');
+        const previous=rec.test.segments.find(s=>s.task==='mpt');redoExamStep(rec,0);
+        await onTestTryButton();await new Promise(r=>setTimeout(r,120));await onTestTryButton();
+        await nextTestStep(rec);
+        const replacement=rec.test.segments.filter(s=>s.task==='mpt');
+        if(replacement.length!==1 || replacement[0].start<=previous.start || rec.test.segments.length!==14) throw new Error('Replacement failed');
+        if(!document.getElementById('exam-review').open) throw new Error('Review did not reopen');
+        cleanupRecording();`);
     // Finalizing a complete recording keeps its ID and atomically replaces PCM chunks with WAV.
     await evaluate(`await new Promise(r=>setTimeout(r,100));document.getElementById('calibrate-check').checked=false;await startRecording({test:'exam'});
         if(!rec) throw new Error(window.lastAlert || 'Recorder did not restart');

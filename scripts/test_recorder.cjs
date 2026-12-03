@@ -79,30 +79,53 @@ async function run(code) { return vm.runInContext(code,context); }
     feed(3000, 0.0001);`);
     await starting;
     await run('assert.equal(rec.test.steps.length,14);assert(document.getElementById("patient-id").disabled);assert(document.body.classList.contains("exam-focus-mode"));');
-    await run(`(async()=>{for(let i=0;i<27;i++) {
+    await run(`(async()=>{for(let i=0;i<14;i++) {
         assert(rec.paused);
         const before=rec.nSamples; feed(60000, .9); assert.equal(rec.nSamples,before);
-        await onTestTryButton(); feed(2000);
+        await onTestTryButton(); feed(1000);
+        if(rec.test.steps[rec.test.step].items) {
+            const step=rec.test.steps[rec.test.step];
+            assert.equal(document.getElementById('dsi-step-say').innerHTML,escapeStepText(step.items[0]));
+            await onTestTryButton();assert(rec.paused);
+            assert.equal(document.getElementById('dsi-step-say').innerHTML,escapeStepText(step.items[1]));
+            feed(500);await onTestTryButton();feed(500);await onTestTryButton();assert(rec.paused);
+            assert.equal(document.getElementById('dsi-step-say').innerHTML,escapeStepText(step.items[2]));
+            await onTestTryButton();feed(500);
+        } else feed(1000);
         const finishing=onTestTryButton(); await onTestTryButton();
         feed(1000); // Only the 300 ms tail is retained, even if a larger block arrives.
         await finishing;
         assert.equal(rec.nSamples,before+2300);
+        if(i<13) {
+            assert.equal(document.getElementById('dsi-redo-btn').style.display,'inline-block');
+            assert.equal(document.getElementById('dsi-next-btn').style.display,'inline-block');
+            if(i===0) { const old=rec.test.segments[0]; redoCurrentStep(rec); assert.equal(rec.test.tries,0); await onTestTryButton(); feed(2000); const again=onTestTryButton(); feed(1000); await again; assert.equal(rec.test.segments.length,1); assert(rec.test.segments[0].start>old.start); }
+            await nextTestStep(rec);
+        }
     }})()`);
     await new Promise(r=>setTimeout(r,50));
-    await run('assert(rec.paused);assert(document.getElementById("exam-review").open);assert.equal(rec.test.segments.length,27);');
+    await run('assert(rec.paused);assert(document.getElementById("exam-review").open);assert.equal(rec.test.segments.length,14);');
     await run(`(async()=>{redoExamStep(rec,0); assert(rec.paused);
         const before=rec.nSamples;feed(60000);assert.equal(rec.nSamples,before);
         await onTestTryButton();feed(2000);
         const finishing=onTestTryButton();feed(1000);await finishing;nextTestStep(rec);})()`);
     await new Promise(r=>setTimeout(r,50));
+    await run(`(async()=>{const index=rec.test.steps.findIndex(s=>s.task==='phrase_slow');
+        const previous=rec.test.segments.find(s=>s.task==='phrase_slow');redoExamStep(rec,index);
+        assert.equal(document.getElementById('dsi-step-say').innerHTML,escapeStepText(rec.test.steps[index].items[0]));
+        await onTestTryButton();feed(500);await onTestTryButton();assert(rec.paused);feed(500);await onTestTryButton();feed(500);await onTestTryButton();assert(rec.paused);await onTestTryButton();feed(500);
+        const finishing=onTestTryButton();feed(1000);await finishing;
+        const segments=rec.test.segments.filter(s=>s.task==='phrase_slow');
+        assert.equal(segments.length,1);assert.equal(segments[0].parts.length,3);assert(segments[0].start>previous.end);await nextTestStep(rec);})()`);
     await run(`assert(rec.paused);assert.equal(rec.test.segments.filter(s=>s.task==='mpt').length,1);
         assert(stopRecording());assert.equal(lastRecording.patientId,'TEST-PATIENT');assert.equal(lastRecording.deviceInfo.task,'exam');
         const d=lastRecording.deviceInfo;
-        assert.equal(d.dsi_segments.length,7);assert.equal(d.protocol_segments.length,19);
+        assert.equal(d.dsi_segments.length,4);assert.equal(d.protocol_segments.length,19);
         assert(d.dsi_segments.every(s=>s.end_sec>s.start_sec && s.end_sec<=audioBuffer.duration));
         assert.deepEqual(d.dsi_segments.filter(s=>s.task==='mpt'),d.protocol_segments.filter(s=>s.task==='mpt'));
+        for (const task of ['phrase_slow','phrase_fast','phrase_normal','intonation']) { const parts=d.protocol_segments.filter(s=>s.task===task); assert.equal(parts.length,3); assert(parts.every((s,i)=>i===0 || s.start_sec===parts[i-1].end_sec)); }
         assert.equal(d.noise_floor_dbfs,-80);
-        assert.equal(audioBuffer.getChannelData(0).length,28*2300);
+        assert.equal(audioBuffer.getChannelData(0).length,16*2300+1800);
         assert(tracks.every(t=>t.readyState==='ended'));assert(!document.body.classList.contains('exam-focus-mode'));`);
     // Transport keeps attempts and replaced takes, excluding instruction gaps.
     await run(`(async()=>{const exported = audioBufferToWav(audioBuffer, audioBuffer.sampleRate);
@@ -132,5 +155,5 @@ async function run(code) { return vm.runInContext(code,context); }
     await run(`navigator.mediaDevices.getUserMedia=async()=>{throw Object.assign(new Error('denied'),{name:'NotAllowedError'});};`);
     await run('startRecording({check:true})');
     await run('assert.equal(rec,null);assert(!startingRecording);assert(!micReady);assert(!document.getElementById("record-btn").disabled);');
-    console.log('recorder: microphone signal/silence/denial, 14 tasks, 27 attempts, review, redo, segment boundaries: ok');
+    console.log('recorder: microphone signal/silence/denial, 14 tasks, 14 recordings, review, redo, segment boundaries: ok');
 })().catch(error=>{console.error(error);process.exitCode=1;});
